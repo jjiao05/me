@@ -1,6 +1,10 @@
 export const VERTEX_SHADER =
   "attribute vec2 aPos;varying vec2 vUv;void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.0,1.0);}";
 
+// uTime wraps after this many seconds, so its float keeps its precision on a page left open all day. The shader's
+// speeds are picked so that everything it moves is back where it started when it wraps, and the wrap doesn't show.
+export const TIME_CYCLE = 600;
+
 // The glass and the night beyond it. uSheet is the sky with its stars and the name, drawn in 2D, and uBlur and uHalo
 // are it blurred twice; uClr is the mask of wiped mist and uWat the beads of water. The aurora and the hill are drawn
 // here, so that the aurora can move. Phones without high precision in fragment shaders still compile it.
@@ -22,7 +26,11 @@ uniform float uTime;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float hash1(float n){ return fract(sin(n * 127.1) * 43758.5453); }
-float noise1(float x){ float i = floor(x), f = fract(x); return mix(hash1(i), hash1(i + 1.0), f * f * (3.0 - 2.0 * f)); }
+// Smooth noise that repeats every 288. The rays drift through it at 0.96 and 1.44 a second: 576 and 864 in a cycle of
+// uTime, whole repeats.
+float noise1(float x){ float i = floor(x), f = fract(x); return mix(hash1(mod(i, 288.0)), hash1(mod(i + 1.0, 288.0)), f * f * (3.0 - 2.0 * f)); }
+// A whole turn over a cycle of uTime: sin(t * n * CYCLE) is back where it started when uTime wraps.
+const float CYCLE = 6.2831853 / ${TIME_CYCLE.toFixed(1)};
 vec3 tap5(sampler2D t, vec2 st, vec2 o){
   return (texture2D(t, st).rgb * 2.0 + texture2D(t, st + o).rgb + texture2D(t, st - o).rgb
     + texture2D(t, st + vec2(o.x, -o.y)).rgb + texture2D(t, st + vec2(-o.x, o.y)).rgb) / 6.0;
@@ -73,25 +81,26 @@ vec3 aurora(vec2 q, float t, float soft){
     float f = float(i), r = hash1(f * 5.3 + 1.0);
     float dx = q.x - aspect * (0.1 + f * 0.2);
     float e = 0.26 + 0.42 * fract(r * 7.0) + (r - 0.5) * 0.9 * dx
-      + 0.05 * sin(q.x * 2.3 + t * 0.12 + f * 2.0) + 0.02 * sin(q.x * 6.1 - t * 0.2 + f) + 0.008 * sin(q.x * 15.0 + t * 0.5);
-    float flow = 0.45 + 0.55 * sin(q.x * 2.8 - t * (0.4 + f * 0.1) + f * 1.9);
+      + 0.05 * sin(q.x * 2.3 + t * 11.0 * CYCLE + f * 2.0) + 0.02 * sin(q.x * 6.1 - t * 19.0 * CYCLE + f)
+      + 0.008 * sin(q.x * 15.0 + t * 48.0 * CYCLE);
+    float flow = 0.45 + 0.55 * sin(q.x * 2.8 - t * (38.0 + f * 10.0) * CYCLE + f * 1.9);
     vec3 low = PINK, mid = GREEN, top = VIOLET * 1.2;
     if (i == 1) { low = GREEN; mid = TEAL; top = RED * 1.4; }
     if (i == 2) { mid = VIOLET; top = BLUE * 1.2; }
     if (i == 3) { top = RED * 1.4; }
     if (i == 4) { low = GREEN; mid = PINK; }
-    col += curtain(q.x + f * 4.0, q.y - e, 0.12 + 0.12 * fract(r * 11.0), t * 1.6, soft, f * 13.0, low, mid, top, 0.012) * flow * smoothstep(0.8, 0.45, abs(dx)) * 0.55;
+    col += curtain(q.x + f * 4.0, q.y - e, 0.12 + 0.12 * fract(r * 11.0), t * 1.6, soft, f * 13.0, low, mid, top, 0.012) * flow * (1.0 - smoothstep(0.45, 0.8, abs(dx))) * 0.55;
   }
   return col;
 }
 vec3 sharpAt(vec2 st, vec2 q){
   vec3 col = texture2D(uSheet, st).rgb + aurora(q, uTime, 0.0);
   float h = hillTop(q.x, 0.0);
-  return mix(col, vec3(0.008, 0.035, 0.045), smoothstep(h + 1.0 / uRes.y, h - 1.0 / uRes.y, q.y));
+  return mix(col, vec3(0.008, 0.035, 0.045), 1.0 - smoothstep(h - 1.0 / uRes.y, h + 1.0 / uRes.y, q.y));
 }
 vec3 fogAt(vec2 st, vec2 q){
   // The dark hill takes away the sky's light at the foot of the pane, so the mist there is dimmer too.
-  float hill = smoothstep(hillTop(q.x, 1.0) + 0.05, hillTop(q.x, 1.0) - 0.05, q.y);
+  float top = hillTop(q.x, 1.0), hill = 1.0 - smoothstep(top - 0.05, top + 0.05, q.y);
   return mistLight(st) * (1.0 - 0.55 * hill) + aurora(q, uTime, 0.06) * 0.7 * (1.0 - 0.8 * hill);
 }
 void main(){

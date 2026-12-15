@@ -55,10 +55,11 @@ export default async function HomePage() {
         >
           {t("name")}
         </h1>
-        {/* A full page load keeps this page on screen until the next one paints. A client-side switch can show the
-        light loading screen (loading.tsx) in between once Link prefetches it, in production: dev showed none. */}
+        {/* A full page load, not Link: Link would show the light loading screen (loading.tsx), which it prefetches for
+        this dynamic page, until the server has rendered the other language. The ::after reaches past the text, so a
+        finger can hit the link. */}
         <a
-          className="pointer-events-auto border-b-[1.5px] border-transparent py-1.5 text-[15px] font-medium hover:border-current focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current max-[700px]:text-sm"
+          className="pointer-events-auto relative border-b-[1.5px] border-transparent py-1.5 text-[15px] font-medium after:absolute after:-inset-3 hover:border-current focus-visible:rounded focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-current max-[700px]:text-sm"
           href={getPathname({ href: "/", locale: other })}
           hrefLang={other}
           lang={other === "zh" ? "zh-CN" : "en"}

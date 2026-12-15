@@ -5,7 +5,11 @@ import {
   drawScene,
   type SceneSize,
 } from "@/lib/aurora-window/scene";
-import { FRAGMENT_SHADER, VERTEX_SHADER } from "@/lib/aurora-window/shader";
+import {
+  FRAGMENT_SHADER,
+  TIME_CYCLE,
+  VERTEX_SHADER,
+} from "@/lib/aurora-window/shader";
 
 type Options = {
   name: string;
@@ -20,8 +24,8 @@ const BLUR = 1;
 const HALO = 2;
 const CLEAR = 3;
 const WATER = 4;
-// The most pixels the shader fills on each frame: a big, dense screen is drawn at a lower resolution instead, which
-// the mist hides.
+// The most pixels the glass is drawn with, on the screen and in the scene behind it: a big, dense screen is drawn at a
+// lower resolution instead, which the mist hides.
 const PIXEL_BUDGET = 3_200_000;
 // The time the shader shows when the visitor prefers less motion: a moment when the curtains spread well.
 const STILL_TIME = 40;
@@ -142,17 +146,26 @@ export function startAuroraWindow(
     gpu?.release();
   };
 
-  // The name needs its typeface before it is drawn, but a slow font mustn't keep the sky dark for long.
+  // The name waits for its typeface, but a slow font mustn't keep the sky dark for long: after 2.5 seconds the name is
+  // drawn in the fallback face, and drawn again when its own arrives.
+  const fontLoaded = document.fonts
+    .load(`italic 600 200px ${font}`)
+    .catch(() => []);
   const fontReady = Promise.race([
-    document.fonts.load(`italic 600 200px ${font}`).catch(() => []),
+    fontLoaded,
     new Promise((resolve) => window.setTimeout(resolve, 2500)),
   ]);
   const sheet = document.createElement("canvas");
+  // dpr here is how many of the canvas's pixels make a CSS pixel, within the budget.
   const size: SceneSize = { width: 0, height: 0, dpr: 1 };
   const measure = () => {
     size.width = canvas.clientWidth;
     size.height = canvas.clientHeight;
-    size.dpr = Math.min(window.devicePixelRatio || 1, 2);
+    size.dpr = Math.min(
+      window.devicePixelRatio || 1,
+      2,
+      Math.sqrt(PIXEL_BUDGET / (size.width * size.height))
+    );
     return size.width > 0 && size.height > 0;
   };
   const onResize = (redraw: () => void) =>
@@ -168,14 +181,22 @@ export function startAuroraWindow(
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false });
   if (!gl) {
     const flat = canvas.getContext("2d");
+    let drawn = false;
     const drawStill = () => {
       if (disposed || !flat || !measure()) {
         return;
       }
       drawScene(sheet, size, name, font);
       drawFlat(canvas, flat, sheet, size);
+      drawn = true;
     };
     fontReady.then(drawStill);
+    // Runs before drawStill when the font comes in time, so only a late font draws twice.
+    fontLoaded.then(() => {
+      if (drawn) {
+        drawStill();
+      }
+    });
     onResize(drawStill);
     return stop;
   }
@@ -213,36 +234,37 @@ export function startAuroraWindow(
     gl.uniform2f(gpu.res, size.width, size.height);
     gl.uniform2f(gpu.blurPx, 1 / scene.blur.width, 1 / scene.blur.height);
     gl.uniform2f(gpu.haloPx, 1 / scene.halo.width, 1 / scene.halo.height);
-    // Wrapped, so the shader's float time keeps its precision on a page left open all day.
     gl.uniform1f(
       gpu.time,
-      reduce ? STILL_TIME : (performance.now() / 1000) % 600
+      reduce ? STILL_TIME : (performance.now() / 1000) % TIME_CYCLE
     );
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  };
+  const paint = () => {
+    if (disposed) {
+      return;
+    }
+    drawScene(sheet, size, name, font);
+    const blur = shrink(sheet, 170);
+    scene = { blur, halo: shrink(blur, 48) };
+    sendScene();
+    render();
   };
   const resize = () => {
     if (!measure()) {
       return;
     }
-    const { width, height, dpr } = size;
-    const scale =
-      width * height * dpr * dpr > PIXEL_BUDGET
-        ? Math.sqrt(PIXEL_BUDGET / (width * height))
-        : dpr;
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    glass.resize(width, height);
-    fontReady.then(() => {
-      if (disposed) {
-        return;
-      }
-      drawScene(sheet, size, name, font);
-      const blur = shrink(sheet, 170);
-      scene = { blur, halo: shrink(blur, 48) };
-      sendScene();
-      render();
-    });
+    canvas.width = Math.round(size.width * size.dpr);
+    canvas.height = Math.round(size.height * size.dpr);
+    glass.resize(size.width, size.height);
+    fontReady.then(paint);
   };
+  // Runs before the first paint when the font comes in time, so only a late font paints twice.
+  fontLoaded.then(() => {
+    if (scene) {
+      paint();
+    }
+  });
 
   // A wipe the page makes by itself, across the name, to show what the glass does.
   let demo: { t0: number; last: { x: number; y: number } | null } | null = null;
@@ -264,7 +286,7 @@ export function startAuroraWindow(
     }
     demo.last = { x, y };
   };
-  const runBreath = (now: number) => {
+  const runBreath = (now: number, dt: number) => {
     if (!breath) {
       return;
     }
@@ -273,7 +295,7 @@ export function startAuroraWindow(
       breath = null;
       return;
     }
-    glass.breathe(breath.x, breath.y, e);
+    glass.breathe(breath.x, breath.y, e, dt);
   };
 
   let last = 0;
@@ -283,7 +305,7 @@ export function startAuroraWindow(
     last = now;
     if (scene) {
       runDemo(now);
-      runBreath(now);
+      runBreath(now, dt);
       glass.update(dt);
       creepIn += dt;
       // Mist creeps back: about seven seconds for a wiped patch to fade by half.
@@ -296,11 +318,15 @@ export function startAuroraWindow(
     frame = requestAnimationFrame(tick);
   };
 
+  // Only the first finger on the glass counts: with two, each would draw a stroke to wherever the other last was.
   let point: { x: number; y: number } | null = null;
   let down: { x: number; y: number; t: number } | null = null;
   canvas.addEventListener(
     "pointermove",
     (event) => {
+      if (!event.isPrimary) {
+        return;
+      }
       touched = true;
       demo = null;
       const x = event.offsetX;
@@ -317,14 +343,21 @@ export function startAuroraWindow(
   );
   canvas.addEventListener(
     "pointerleave",
-    () => {
-      point = null;
+    (event) => {
+      if (event.isPrimary) {
+        point = null;
+      }
     },
     on
   );
   canvas.addEventListener(
     "pointerdown",
     (event) => {
+      if (!event.isPrimary) {
+        return;
+      }
+      touched = true;
+      demo = null;
       down = { x: event.offsetX, y: event.offsetY, t: performance.now() };
       point = { x: event.offsetX, y: event.offsetY };
     },
@@ -333,6 +366,9 @@ export function startAuroraWindow(
   canvas.addEventListener(
     "pointerup",
     (event) => {
+      if (!event.isPrimary) {
+        return;
+      }
       const x = event.offsetX;
       const y = event.offsetY;
       // A short press that barely moves breathes on the glass instead of wiping it.
@@ -351,6 +387,17 @@ export function startAuroraWindow(
       down = null;
       // A lifted finger has left the glass; a mouse is still over it.
       if (event.pointerType !== "mouse") {
+        point = null;
+      }
+    },
+    on
+  );
+  // The browser took the pointer for a gesture of its own: the stroke ends, and it was no tap.
+  canvas.addEventListener(
+    "pointercancel",
+    (event) => {
+      if (event.isPrimary) {
+        down = null;
         point = null;
       }
     },

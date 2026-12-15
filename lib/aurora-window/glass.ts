@@ -16,6 +16,10 @@ type Drop = {
   dead: boolean;
 };
 
+// The strength for dt seconds of something tuned at a per-frame strength of a on a 60 Hz screen, so that a 120 Hz
+// screen, which does it twice as often, ends up no stronger.
+const perFrame = (a: number, dt: number) => 1 - (1 - a) ** (dt * 60);
+
 const bead = (x: number, y: number, r: number): Drop => ({
   x,
   y,
@@ -134,9 +138,15 @@ export function createGlass() {
     }
   };
 
-  // A breath spreading over the glass, e from 0 to 1 as it grows; called on each frame while it does.
-  const breathe = (x: number, y: number, e: number) =>
-    mistAt(x, y, (0.2 + 0.8 * e) * Math.min(width, height) * 0.42, 0.3, 0.22);
+  // A breath spreading over the glass, e from 0 to 1 as it grows; called on each frame, dt seconds apart, while it does.
+  const breathe = (x: number, y: number, e: number, dt: number) =>
+    mistAt(
+      x,
+      y,
+      (0.2 + 0.8 * e) * Math.min(width, height) * 0.42,
+      perFrame(0.3, dt),
+      perFrame(0.22, dt)
+    );
   // The same breath in one go, when the visitor prefers less motion.
   const breatheAtOnce = (x: number, y: number) =>
     mistAt(x, y, Math.min(width, height) * 0.42, 1, 0.85);
@@ -180,10 +190,10 @@ export function createGlass() {
           ? d.vy * 0.15
           : Math.min(d.vy + 320 * dt, 50 + d.r * 24);
       d.y += d.vy * dt;
-      d.x += Math.sin(d.y * 0.045 + d.wobble) * 0.25;
+      d.x += Math.sin(d.y * 0.045 + d.wobble) * 15 * dt;
       d.r = Math.max(2.2, d.r - dt * 0.3);
       // A running drop clears a trail through the mist and leaves small beads behind.
-      clearAt(d.x, d.y - d.r * 0.6, d.r * 1.25, 0.4);
+      clearAt(d.x, d.y - d.r * 0.6, d.r * 1.25, perFrame(0.4, dt));
       if (Math.random() < dt * 4) {
         born.push(
           bead(
