@@ -1,0 +1,267 @@
+name: Deploy
+
+on:
+  # push:
+  #   branches: [main]
+  workflow_dispatch:
+
+# One run at a time: the deploy pulls the app as :latest, and a second run's
+# build would otherwise move it to code whose migrations haven't run yet.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+  MIGRATOR_IMAGE_NAME: ${{ github.repository }}-migrator
+  # The app listens on the server's 127.0.0.1 only: point the reverse proxy here.
+  APP_PORT: 3003
+
+jobs:
+  migrator-image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Normalize image name to lowercase
+        run: |
+          echo "IMAGE_NAME=${GITHUB_REPOSITORY@L}" >> "$GITHUB_ENV"
+          echo "MIGRATOR_IMAGE_NAME=${GITHUB_REPOSITORY@L}-migrator" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve migrator image
+        id: migrator-image
+        env:
+          MIGRATOR_IMAGE_TAG: inputs-${{ hashFiles('Dockerfile', 'package.json', 'bun.lock', 'bunfig.toml', 'tsconfig.json', 'drizzle.config.ts', 'drizzle/**', 'lib/**', 'messages/**', 'scripts/create-user.ts') }}
+        run: |
+          set -euo pipefail
+
+          cache_image="$REGISTRY/$MIGRATOR_IMAGE_NAME:$MIGRATOR_IMAGE_TAG"
+
+          if docker buildx imagetools inspect "$cache_image" >/dev/null 2>&1; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+          echo "cache_image=$cache_image" >> "$GITHUB_OUTPUT"
+
+      # The deploy finds the migrator by this commit's tag: a job output holding
+      # the image name would be dropped if it contained any secret's value.
+      - name: Build and push migrator image
+        if: steps.migrator-image.outputs.build == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          target: migrator
+          tags: |
+            ${{ steps.migrator-image.outputs.cache_image }}
+            ${{ env.REGISTRY }}/${{ env.MIGRATOR_IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.REGISTRY }}/${{ env.MIGRATOR_IMAGE_NAME }}:latest
+          build-args: |
+            GITHUB_SHA=${{ github.sha }}
+
+      - name: Tag the existing migrator image for this commit
+        if: steps.migrator-image.outputs.build == 'false'
+        env:
+          CACHE_IMAGE: ${{ steps.migrator-image.outputs.cache_image }}
+        run: |
+          docker buildx imagetools create \
+            --tag "$REGISTRY/$MIGRATOR_IMAGE_NAME:$GITHUB_SHA" \
+            --tag "$REGISTRY/$MIGRATOR_IMAGE_NAME:latest" \
+            "$CACHE_IMAGE"
+
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Normalize image name to lowercase
+        run: echo "IMAGE_NAME=${GITHUB_REPOSITORY@L}" >> "$GITHUB_ENV"
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha,scope=app
+          cache-to: type=gha,mode=min,scope=app
+          no-cache-filters: builder
+          build-args: |
+            GITHUB_SHA=${{ github.sha }}
+
+  deploy:
+    needs: [migrator-image, build-and-push]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure SSH access
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$VPS_KNOWN_HOSTS" ]; then
+            echo "ERROR: the VPS_KNOWN_HOSTS secret is not set (README.md, GitHub Secrets)" >&2
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ci
+          chmod 600 ~/.ssh/id_ci
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Sync docker-compose to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT || 22 }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+        run: |
+          ssh -i ~/.ssh/id_ci -o StrictHostKeyChecking=yes -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "mkdir -p '$VPS_APP_DIR'"
+          scp -i ~/.ssh/id_ci -o StrictHostKeyChecking=yes -P "$VPS_SSH_PORT" docker-compose.yml "$VPS_USER@$VPS_HOST:$VPS_APP_DIR/docker-compose.yml"
+
+      - name: Deploy on VPS over SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_PORT: ${{ secrets.VPS_SSH_PORT || 22 }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GH_PAT: ${{ secrets.GH_PAT }}
+          BETTER_AUTH_SECRET: ${{ secrets.BETTER_AUTH_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          APP_URL: ${{ secrets.APP_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+        run: |
+          MIGRATOR_IMAGE="$REGISTRY/${GITHUB_REPOSITORY@L}-migrator:$GITHUB_SHA"
+          remote_env_vars=(
+            VPS_APP_DIR
+            MIGRATOR_IMAGE
+            APP_PORT
+            GITHUB_ACTOR
+            GH_PAT
+            BETTER_AUTH_SECRET
+            DATABASE_URL
+            APP_URL
+            RESEND_API_KEY
+            FROM_EMAIL
+          )
+
+          {
+            for name in "${remote_env_vars[@]}"; do
+              printf 'export %s=%q\n' "$name" "${!name}"
+            done
+            cat <<'EOF'
+          set -euo pipefail
+
+          docker --version
+
+          echo "$GH_PAT" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+          mkdir -p "$VPS_APP_DIR"
+          cd "$VPS_APP_DIR"
+
+          # Derive Postgres settings from DATABASE_URL
+          url="$DATABASE_URL"
+          no_proto="${url#*://}"
+          user_pass_and_rest="${no_proto%%/*}"
+          db_and_query="${no_proto#*/}"
+
+          user_pass="${user_pass_and_rest%%@*}"
+          POSTGRES_USER="${user_pass%%:*}"
+          POSTGRES_PASSWORD="${user_pass#*:}"
+
+          db_part="${db_and_query%%\?*}"
+          POSTGRES_DB="$db_part"
+
+          dotenv_vars=(
+            BETTER_AUTH_SECRET
+            POSTGRES_DB
+            POSTGRES_USER
+            POSTGRES_PASSWORD
+            DATABASE_URL
+            APP_URL
+            APP_PORT
+            RESEND_API_KEY
+            FROM_EMAIL
+          )
+
+          : > .env
+          chmod 600 .env
+          for name in "${dotenv_vars[@]}"; do
+            printf '%s=%s\n' "$name" "${!name}" >> .env
+          done
+
+          echo "Starting the database..."
+          docker compose up -d --wait db
+
+          # drizzle-kit applies only the migrations the database hasn't had, so
+          # every deploy runs it: a skipped run would start the app on an old schema.
+          echo "Running migrations..."
+          docker pull "$MIGRATOR_IMAGE"
+          docker run --rm --env-file .env --network app-net "$MIGRATOR_IMAGE"
+
+          echo "Pulling latest application image..."
+          docker compose pull app
+
+          echo "Starting application stack..."
+          docker compose up -d app
+
+          echo "Waiting for HTTP health on http://127.0.0.1:$APP_PORT/api/health..."
+          for i in $(seq 1 90); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" "http://127.0.0.1:$APP_PORT/api/health" || true)
+            if [ "$code" = "200" ]; then
+              echo "Healthcheck OK"
+              break
+            fi
+            echo "HTTP status: $code ($i/90)"
+            sleep 2
+          done
+          if [ "$code" != "200" ]; then
+            echo "ERROR: Healthcheck failed" >&2
+            docker compose logs --tail=200 || true
+            exit 1
+          fi
+
+          echo "Cleaning up stopped containers and old images..."
+          docker container prune -f
+          docker image prune -f
+          docker image prune -a --filter "until=96h" -f
+          EOF
+          } | ssh -i ~/.ssh/id_ci -o StrictHostKeyChecking=yes -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -se"

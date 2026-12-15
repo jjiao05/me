@@ -1,0 +1,69 @@
+{
+  "common": {
+    "appName": "My App",
+    "appDescription": "A Next.js application template",
+    "backToLogin": "Back to login",
+    "tooManyRequests": "Too many attempts. Wait a minute and try again."
+  },
+  "auth": {
+    "welcomeBack": "Welcome back",
+    "loginDescription": "Sign in to your account",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "Enter your password",
+    "submitLogin": "Sign in",
+    "forgotPasswordLink": "Forgot password?",
+    "invalidCredentials": "Invalid email or password",
+    "unknownError": "An error occurred",
+    "forgotPassword": {
+      "title": "Forgot password",
+      "description": "Enter your email to receive a reset link",
+      "emailLabel": "Email",
+      "emailPlaceholder": "you@example.com",
+      "submit": "Send reset link",
+      "submitting": "Sending...",
+      "checkEmail": "Check your email",
+      "checkEmailDescription": "We've sent you a password reset link",
+      "invalidEmail": "Please enter a valid email",
+      "error": "Failed to send reset email"
+    },
+    "resetPassword": {
+      "title": "Reset password",
+      "description": "Enter your new password",
+      "newPasswordLabel": "New password",
+      "newPasswordPlaceholder": "Enter new password",
+      "confirmPasswordLabel": "Confirm password",
+      "confirmPasswordPlaceholder": "Confirm new password",
+      "submit": "Reset password",
+      "submitting": "Resetting...",
+      "success": "Password reset",
+      "successDescription": "Your password has been reset successfully",
+      "invalidToken": "Invalid or expired link",
+      "invalidTokenDescription": "This password reset link is invalid or has expired",
+      "requestNewLink": "Request new link",
+      "passwordTooShort": "Password must be at least 8 characters",
+      "passwordMismatch": "Passwords do not match",
+      "error": "Failed to reset password"
+    }
+  },
+  "email": {
+    "resetPassword": {
+      "title": "Reset your password",
+      "intro": "Someone asked to reset the password for this email address. Choose a new one with the button below.",
+      "action": "Choose a new password",
+      "expiry": "The link works for one hour. If you didn't ask for it, ignore this email: your password stays the same."
+    }
+  },
+  "ui": {
+    "close": "Close",
+    "previousSlide": "Previous slide",
+    "nextSlide": "Next slide",
+    "paginationLabel": "Pagination",
+    "goToPreviousPage": "Go to previous page",
+    "goToNextPage": "Go to next page",
+    "previous": "Previous",
+    "next": "Next",
+    "morePages": "More pages"
+  }
+}

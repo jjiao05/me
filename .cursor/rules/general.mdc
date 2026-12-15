@@ -1,0 +1,7 @@
+---
+alwaysApply: true
+---
+
+## Internationalization (i18n)
+
+**NEVER hardcode user-facing strings.** Always add translation keys to both `messages/en.json` and `messages/zh.json` and use the `useTranslations` or `getTranslations` hooks from `next-intl`.

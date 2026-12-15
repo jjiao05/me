@@ -1,0 +1,4 @@
+{
+  "ignore": ["components/ui/**", "lib/i18n/request.ts"],
+  "ignoreDependencies": ["postcss"]
+}

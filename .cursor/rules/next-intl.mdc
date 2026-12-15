@@ -1,0 +1,48 @@
+---
+alwaysApply: true
+---
+# Next-intl i18n Rules
+
+Locales: `en` (default, no prefix), `zh` (prefixed `/zh`)
+
+## Critical Rules
+
+1. **ALWAYS** use `@/lib/i18n/navigation` for Link, useRouter, usePathname, redirect, getPathname
+2. **NEVER** import from `next/link` or `next/navigation` directly in client code
+3. Add translations to BOTH `messages/en.json` and `messages/zh.json`
+
+## Usage
+
+**Client components:**
+```tsx
+import { useTranslations } from "next-intl";
+const t = useTranslations("namespace");
+return <h1>{t("key")}</h1>;
+```
+
+**Server components:**
+```tsx
+import { getTranslations } from "next-intl/server";
+const t = await getTranslations("namespace");
+```
+
+**Navigation:**
+```tsx
+import { Link, useRouter } from "@/lib/i18n/navigation";
+<Link href="/events">Events</Link>
+router.push("/login");
+
+// Server code
+import { getLocale } from "next-intl/server";
+import { redirect } from "@/lib/i18n/navigation";
+redirect({ href: "/login", locale: await getLocale() });
+```
+
+**ICU syntax for variables/plurals:**
+```json
+{
+  "greeting": "Hello, {name}!",
+  "items": "{count, plural, =0 {No items} =1 {One item} other {# items}}"
+}
+```
+
