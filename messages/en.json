@@ -1,9 +1,15 @@
 {
   "common": {
-    "appName": "My App",
-    "appDescription": "A Next.js application template",
+    "appName": "Joyce",
+    "appDescription": "Joyce's personal website",
     "backToLogin": "Back to login",
     "tooManyRequests": "Too many attempts. Wait a minute and try again."
+  },
+  "home": {
+    "name": "Joyce",
+    "otherLanguage": "中文",
+    "hint": "Wipe the glass · click to breathe on it",
+    "hintTouch": "Wipe the glass · tap to breathe on it"
   },
   "auth": {
     "welcomeBack": "Welcome back",

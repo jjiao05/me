@@ -1,9 +1,15 @@
 {
   "common": {
-    "appName": "My App",
-    "appDescription": "Next.js 应用模板",
+    "appName": "Joyce",
+    "appDescription": "Joyce 的个人网站",
     "backToLogin": "返回登录",
     "tooManyRequests": "尝试次数过多，请稍后再试。"
+  },
+  "home": {
+    "name": "Joyce",
+    "otherLanguage": "English",
+    "hint": "擦一擦玻璃 · 点一下，对它哈口气",
+    "hintTouch": "擦一擦玻璃 · 轻点一下，对它哈口气"
   },
   "auth": {
     "welcomeBack": "欢迎回来",
