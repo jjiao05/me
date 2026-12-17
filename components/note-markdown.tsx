@@ -11,7 +11,8 @@ type Props = {
   source: string;
 };
 
-// Shell languages draw as a terminal: a line starting with "$ " is what was typed, the rest what came back.
+// A shell language with a line starting with "$ " draws as a terminal: those lines are what was typed, the rest what
+// came back. Without one it's a script, and draws as code.
 const TERMINAL = new Set(["console", "terminal", "shell", "sh", "bash", "zsh"]);
 // A flow block's lines are boxes, joined left to right (top to bottom on a phone). A line starting with → or -> is the
 // arrow into the next box, and its words the arrow's label.
@@ -188,7 +189,10 @@ export async function NoteMarkdown({ source }: Props) {
     let picture: ReactNode;
     if (block.language === "flow") {
       picture = flow(block.lines);
-    } else if (TERMINAL.has(block.language)) {
+    } else if (
+      TERMINAL.has(block.language) &&
+      block.lines.some((line) => line.startsWith("$ "))
+    ) {
       picture = terminal(block.lines);
     } else {
       picture = code(block.lines, block.language);
@@ -211,8 +215,9 @@ export async function NoteMarkdown({ source }: Props) {
     h3: ({ children }) => (
       <h3 className="mt-2 text-xl font-semibold text-white">{children}</h3>
     ),
+    // A path on this site keeps the visitor's language; //host is another site.
     a: ({ href = "", children }) =>
-      href.startsWith("/") ? (
+      href.startsWith("/") && !href.startsWith("//") ? (
         <Link className={LINK} href={href}>
           {children}
         </Link>
@@ -227,7 +232,19 @@ export async function NoteMarkdown({ source }: Props) {
           {children}
         </a>
       ),
-    ol: ({ children }) => <ol className={OL}>{children}</ol>,
+    // A list that starts past 1, as the rest of one a figure cut in two does, counts on from there.
+    ol: ({ children, start }) => (
+      <ol
+        className={OL}
+        style={
+          start === undefined
+            ? undefined
+            : { counterReset: `point ${start - 1}` }
+        }
+      >
+        {children}
+      </ol>
+    ),
     ul: ({ children }) => <ul className={UL}>{children}</ul>,
     // A plain block, not flex: a tight list's item is a line of text, words and code side by side. Only a loose list's
     // paragraphs take the space between them.

@@ -32,10 +32,9 @@ export function NotesRiver({ notes, galaxy, open, onToggle }: Props) {
 
   // The way back from a note ends in #note-<slug>, but Next spends its scroll to a hash on the first thing it mounts,
   // here the loading screen, before the list is there: measured, the page came back at the top.
+  // Not decoded: a slug needs no decoding, and a mistyped link such as #% would make decodeURIComponent throw.
   useEffect(() => {
-    document
-      .getElementById(decodeURIComponent(location.hash.slice(1)))
-      ?.scrollIntoView();
+    document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
 
   return (

@@ -19,7 +19,7 @@
   "notes": {
     "title": "Notes",
     "description": "What I'm learning, one star a session.",
-    "introTelescope": "The strip above is the whole galaxy, and its bright frame the stretch the telescope points at. Below, that stretch up close, every star named. Click a star to read that day's note. The notes are in Chinese.",
+    "introTelescope": "The strip above is the whole galaxy, and its bright frame the stretch the telescope points at. Below, that stretch up close, every star named. Click a star to see what that day was about. The notes are in Chinese.",
     "introRiver": "The galaxy, upright: the newest star is on top, and scrolling down goes back to the start. Tap a star to open it where it is. The notes are in Chinese.",
     "span": "{first} → {last} · <b>{count}</b> {count, plural, one {session} other {sessions}}",
     "empty": "No notes yet.",

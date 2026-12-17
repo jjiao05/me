@@ -1,19 +1,22 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
-import { parse } from "yaml";
+import { isNode, parseDocument, visit } from "yaml";
 
 // One Markdown file a note, named for its address: content/notes/docker.md is /notes/docker. They're read at request
-// time, which the build doesn't trace, so the Dockerfile copies the folder into the image.
-const DIR = path.join(
-  /* turbopackIgnore: true */ process.cwd(),
-  "content",
-  "notes"
-);
+// time, which the build doesn't trace, so the Dockerfile copies the folder into the image. Found on each read rather
+// than once, so the test can point it at a folder of its own.
+const notesDir = () =>
+  path.join(/* turbopackIgnore: true */ process.cwd(), "content", "notes");
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const HEADER = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+// Some editors start a file with a byte order mark, invisible in them.
+const HEADER = /^﻿?---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/;
+
+// Plain string order, not localeCompare, whose order depends on the runtime's ICU data: two notes on one day keep
+// their numbers wherever the site runs.
+const order = (a: string, b: string) => Number(a > b) - Number(a < b);
 
 const REQUIRED = ["date", "topic", "title", "ask", "answer"] as const;
 const OPTIONAL = ["short", "usedToThink", "nextQuestion"] as const;
@@ -39,14 +42,22 @@ export type NoteSummary = Pick<
 >;
 
 const readHeader = (where: string, yaml: string): Header => {
-  let value: unknown;
-  try {
-    value = parse(yaml);
-  } catch (error) {
+  const doc = parseDocument(yaml);
+  const [error] = doc.errors;
+  if (error) {
+    throw new Error(`${where}: its header isn't valid YAML: ${error.message}`);
+  }
+  // YAML drops a comment without a word, and " #" starts one: "title: 学习 #1" would be 学习.
+  let comment = Boolean(doc.comment || doc.commentBefore);
+  visit(doc, (_, node) => {
+    comment ||= isNode(node) && Boolean(node.comment || node.commentBefore);
+  });
+  if (comment) {
     throw new Error(
-      `${where}: its header isn't valid YAML: ${(error as Error).message}`
+      `${where}: a # at the start of a line or after a space starts a comment, which YAML drops: take it out, or put the value it's in inside quotes`
     );
   }
+  const value: unknown = doc.toJS();
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${where}: its header should be lines of "name: value"`);
   }
@@ -84,10 +95,12 @@ const readNote = (file: string, text: string): Omit<Note, "n"> => {
   }
   const { short, ...header } = readHeader(where, match[1]);
   const date = header.date.trim();
-  // An impossible date (2026-02-30) comes back from Date as another day.
+  // An impossible date comes back from Date as another day (2026-02-30) or as none (2026-13-01).
+  const day = new Date(`${date}T00:00:00Z`);
   const real =
     DATE.test(date) &&
-    new Date(`${date}T00:00:00Z`).toISOString().startsWith(date);
+    !Number.isNaN(day.getTime()) &&
+    day.toISOString().startsWith(date);
   if (!real) {
     throw new Error(`${where}: "date" should be a day like 2026-12-16`);
   }
@@ -102,16 +115,15 @@ const readNote = (file: string, text: string): Omit<Note, "n"> => {
 
 // Every note, oldest first, numbered in that order. Cached for the request: a page and its metadata both read them.
 export const getNotes = cache(async (): Promise<Note[]> => {
-  const files = (await readdir(DIR)).filter((file) => file.endsWith(".md"));
+  const dir = notesDir();
+  const files = (await readdir(dir)).filter((file) => file.endsWith(".md"));
   const notes = await Promise.all(
     files.map(async (file) =>
-      readNote(file, await readFile(path.join(DIR, file), "utf8"))
+      readNote(file, await readFile(path.join(dir, file), "utf8"))
     )
   );
   return notes
-    .sort(
-      (a, b) => a.date.localeCompare(b.date) || a.slug.localeCompare(b.slug)
-    )
+    .sort((a, b) => order(a.date, b.date) || order(a.slug, b.slug))
     .map((note, i) => ({ ...note, n: i + 1 }));
 });
 

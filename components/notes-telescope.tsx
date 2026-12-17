@@ -38,10 +38,12 @@ const MARGIN = 24;
 const yOf = (n: number) => 150 + (n % 2 ? -1 : 1) * (46 + 20 * (n % 3));
 const percent = (value: number, of: number) => `${(value / of) * 100}%`;
 
+// Buttons with nowhere to go are aria-disabled, not disabled: a button that turns disabled drops the keyboard's focus
+// to the page. React writes aria-disabled="false" as well as "true", which the hover style keys on.
 const PILL =
-  "inline-flex min-h-11 items-center gap-2 rounded-full border border-[rgba(178,249,235,.35)] px-4 text-sm text-[#E4FFFA] enabled:hover:bg-[rgba(141,238,233,.12)] disabled:opacity-35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8DEEE9]";
+  "inline-flex min-h-11 items-center gap-2 rounded-full border border-[rgba(178,249,235,.35)] px-4 text-sm text-[#E4FFFA] hover:aria-[disabled=false]:bg-[rgba(141,238,233,.12)] aria-disabled:opacity-35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8DEEE9]";
 const ROUND =
-  "inline-flex size-12 items-center justify-center rounded-full border border-[rgba(178,249,235,.35)] text-[#E4FFFA] enabled:hover:bg-[rgba(141,238,233,.12)] disabled:opacity-35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8DEEE9]";
+  "inline-flex size-12 items-center justify-center rounded-full border border-[rgba(178,249,235,.35)] text-[#E4FFFA] hover:aria-[disabled=false]:bg-[rgba(141,238,233,.12)] aria-disabled:opacity-35 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#8DEEE9]";
 
 // The whole galaxy in a strip, the bright frame on it the eight weeks the telescope points at; below, those weeks up
 // close, every star named; beside them, the note shown.
@@ -58,6 +60,9 @@ export function NotesTelescope({
   const locale = useLocale();
   const to = from + SPAN;
   const days = notes.map((note) => dayOf(galaxy, note.date));
+  // n counts from 1, so the note before shown is at n - 2. Not .at(), which would wrap from the first to the newest.
+  const earlier: NoteSummary | undefined = notes[shown.n - 2];
+  const later: NoteSummary | undefined = notes[shown.n];
   const x = (day: number) => MARGIN + ((day - from) / SPAN) * (U - 2 * MARGIN);
   const month = (day: number, style: "short" | "long", year: boolean) =>
     format.dateTime(dateOfDay(galaxy, day), {
@@ -135,9 +140,10 @@ export function NotesTelescope({
           })}
         </p>
         <div className="flex gap-2">
+          {/* At either end the turn is clamped to where the telescope already is. */}
           <button
+            aria-disabled={from === 0}
             className={PILL}
-            disabled={from === 0}
             onClick={() => onTurn(from - TURN)}
             type="button"
           >
@@ -145,8 +151,8 @@ export function NotesTelescope({
             {t("earlier")}
           </button>
           <button
+            aria-disabled={from === galaxy.length - SPAN}
             className={PILL}
-            disabled={from === galaxy.length - SPAN}
             onClick={() => onTurn(from + TURN)}
             type="button"
           >
@@ -293,10 +299,15 @@ export function NotesTelescope({
           </span>
         </section>
 
-        <aside
-          aria-live="polite"
-          className="flex flex-col gap-7 rounded-3xl border border-[rgba(178,249,235,.2)] bg-[rgba(4,11,22,.85)] px-8 pt-9 pb-8"
-        >
+        <aside className="flex flex-col gap-7 rounded-3xl border border-[rgba(178,249,235,.2)] bg-[rgba(4,11,22,.85)] px-8 pt-9 pb-8">
+          {/* Says which note is shown when it changes, as its star does; the whole panel would be read out again. */}
+          <p className="sr-only" role="status">
+            {t("star", {
+              date: dotted(shown.date),
+              n: sessionNumber(shown.n, locale),
+              title: shown.title,
+            })}
+          </p>
           <div className="flex flex-col gap-2.5">
             <p
               className={cn(
@@ -335,19 +346,27 @@ export function NotesTelescope({
             <NoteReadLink slug={shown.slug} />
             <div className="flex gap-2">
               <button
+                aria-disabled={!earlier}
                 aria-label={t("earlierNote")}
                 className={ROUND}
-                disabled={shown.n === 1}
-                onClick={() => onShow(notes[shown.n - 2])}
+                onClick={() => {
+                  if (earlier) {
+                    onShow(earlier);
+                  }
+                }}
                 type="button"
               >
                 <ArrowLeft aria-hidden className="size-4" strokeWidth={1.8} />
               </button>
               <button
+                aria-disabled={!later}
                 aria-label={t("laterNote")}
                 className={ROUND}
-                disabled={shown.n === notes.length}
-                onClick={() => onShow(notes[shown.n])}
+                onClick={() => {
+                  if (later) {
+                    onShow(later);
+                  }
+                }}
                 type="button"
               >
                 <ArrowRight aria-hidden className="size-4" strokeWidth={1.8} />
