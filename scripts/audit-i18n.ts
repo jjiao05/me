@@ -103,8 +103,9 @@ function extractRefs(content: string, filePath: string): Ref[] {
   }
 
   for (const [v, ns] of translators) {
+    // t("key"), and t.rich("key") for a message with tags in it.
     for (const m of content.matchAll(
-      new RegExp(`\\b${v}\\s*\\(\\s*["']([^"']+)["']`, "g")
+      new RegExp(`\\b${v}(?:\\.rich)?\\s*\\(\\s*["']([^"']+)["']`, "g")
     ))
       ref(`${ns}.${m[1]}`);
 

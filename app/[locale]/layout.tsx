@@ -35,7 +35,7 @@ export async function generateMetadata({
   const description = t("appDescription");
 
   return {
-    title,
+    title: { default: title, template: `%s · ${title}` },
     description,
     metadataBase: new URL(env.app.url),
     openGraph: {
