@@ -214,6 +214,8 @@ something else would, don't write it.
 
 - `bun test` runs them all; `bun test lib/safe-next-path.test.ts` runs one file.
 - Before pushing: `bun run typecheck`, `bun lint`, `bun test`, and for a UI change, a look at it in both languages.
+- GitHub runs the first three on every pull request and on main (`.github/workflows/check.yml`), with the Dockerfile's
+  Bun: a red check there is a failure to fix before merging.
 - Run long commands (a dev server, a Docker build) in the background with their output in a file, and keep working.
 
 ## Pull requests
