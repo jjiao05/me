@@ -1,0 +1,42 @@
+# Lint, types and tests, on every pull request and on main after a merge. The Deploy runs none of them, so this is
+# where a mistake shows: a note with a mistake in its header fails `bun test`, which names the file.
+name: Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A new push to a pull request cancels the run still going on the old one.
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # The Dockerfile's Bun, so a lockfile the image's build couldn't install fails here first.
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.3.x"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint
+        run: bun lint
+
+      - name: Type-check
+        run: bun run typecheck
+
+      - name: Test
+        run: bun test

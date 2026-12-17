@@ -111,6 +111,7 @@ Optional:
 - **UI**: shadcn/ui + Tailwind v4
 - **Email**: Resend
 - **Deploy**: Docker + GitHub Actions
+- **Checks**: lint, types and tests on every pull request and on main (GitHub Actions)
 
 ---
 
