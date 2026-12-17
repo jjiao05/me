@@ -39,7 +39,7 @@ requests are made.
 
 | File | What to change |
 |------|----------------|
-| `.github/workflows/deploy.yml` | Uncomment the `push` trigger when ready; `APP_PORT` if 3003 is taken on the server |
+| `.github/workflows/deploy.yml` | Uncomment the `push` trigger when ready; `APP_PORT` if 3013 is taken on the server |
 | `docker-compose.yml` | `image` (`ghcr.io/<owner>/<repo>`, lowercase); container names and the network name, unique on the server (the network is also in `deploy.yml`'s migration step) |
 | `Dockerfile` | Custom build steps if needed |
 
@@ -63,7 +63,8 @@ requests are made.
 
 The Deploy workflow builds the app image and the migrator image (rebuilt only when its inputs change), then over SSH
 writes the server's `.env`, starts Postgres, runs the migrations, starts the app on `127.0.0.1:APP_PORT` and waits for
-`/api/health`. Every deploy runs the migrations: drizzle-kit applies only those the database hasn't had.
+`/api/health`. Every deploy runs the migrations: drizzle-kit applies only those the database hasn't had. Then it
+removes this site's unused images, and no other's: the server runs other services too.
 
 ### GitHub Secrets
 
@@ -89,8 +90,8 @@ Optional:
 
 ### Server
 
-- Docker with the Compose plugin. The app listens on `127.0.0.1:3003` only (`APP_PORT` in `deploy.yml`).
-- Point a reverse proxy or a Cloudflare Tunnel at `http://localhost:3003`, and add the domain.
+- Docker with the Compose plugin. The app listens on `127.0.0.1:3013` only (`APP_PORT` in `deploy.yml`).
+- Point a reverse proxy or a Cloudflare Tunnel at `http://localhost:3013`, and add the domain.
 
 ### First deploy
 
@@ -99,8 +100,8 @@ Optional:
 3. Create the first admin on the server, in `VPS_APP_DIR`. It prints the password:
 
    ```bash
-   docker run --rm --env-file .env --network app-net --entrypoint bun \
-     ghcr.io/<owner>/<repo>-migrator:latest run user:create --email you@example.com --name You --admin
+   docker run --rm --env-file .env --network heyjoyce-net --entrypoint bun \
+     ghcr.io/jjiao05/me-migrator:latest run user:create --email you@example.com --name You --admin
    ```
 
 ## What's Included

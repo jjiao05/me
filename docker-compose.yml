@@ -1,7 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
-    container_name: app-postgres
+    container_name: heyjoyce-postgres
     restart: unless-stopped
     env_file:
       - .env
@@ -14,8 +14,8 @@ services:
       retries: 10
 
   app:
-    image: ghcr.io/analytiqo/your-app:latest
-    container_name: app
+    image: ghcr.io/jjiao05/me:latest
+    container_name: heyjoyce-app
     restart: unless-stopped
     depends_on:
       db:
@@ -23,8 +23,8 @@ services:
     env_file:
       - .env
     ports:
-      - "127.0.0.1:${APP_PORT:-3003}:3000"
+      - "127.0.0.1:${APP_PORT:-3013}:3000"
 
 networks:
   default:
-    name: app-net
+    name: heyjoyce-net

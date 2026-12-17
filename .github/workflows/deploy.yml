@@ -15,8 +15,9 @@ env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository }}
   MIGRATOR_IMAGE_NAME: ${{ github.repository }}-migrator
-  # The app listens on the server's 127.0.0.1 only: point the reverse proxy here.
-  APP_PORT: 3003
+  # The app listens on the server's 127.0.0.1 only, where the tunnel's route points. The server's other services
+  # hold 3000–3012.
+  APP_PORT: 3013
 
 jobs:
   migrator-image:
@@ -75,6 +76,9 @@ jobs:
             ${{ env.REGISTRY }}/${{ env.MIGRATOR_IMAGE_NAME }}:latest
           build-args: |
             GITHUB_SHA=${{ github.sha }}
+          # The deploy's clean-up finds this site's images on the shared server by this label.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
       - name: Tag the existing migrator image for this commit
         if: steps.migrator-image.outputs.build == 'false'
@@ -121,6 +125,9 @@ jobs:
           no-cache-filters: builder
           build-args: |
             GITHUB_SHA=${{ github.sha }}
+          # The deploy's clean-up finds this site's images on the shared server by this label.
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
 
   deploy:
     needs: [migrator-image, build-and-push]
@@ -168,11 +175,13 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           FROM_EMAIL: ${{ secrets.FROM_EMAIL }}
+          IMAGE_SOURCE: ${{ github.server_url }}/${{ github.repository }}
         run: |
           MIGRATOR_IMAGE="$REGISTRY/${GITHUB_REPOSITORY@L}-migrator:$GITHUB_SHA"
           remote_env_vars=(
             VPS_APP_DIR
             MIGRATOR_IMAGE
+            IMAGE_SOURCE
             APP_PORT
             GITHUB_ACTOR
             GH_PAT
@@ -235,7 +244,7 @@ jobs:
           # every deploy runs it: a skipped run would start the app on an old schema.
           echo "Running migrations..."
           docker pull "$MIGRATOR_IMAGE"
-          docker run --rm --env-file .env --network app-net "$MIGRATOR_IMAGE"
+          docker run --rm --env-file .env --network heyjoyce-net "$MIGRATOR_IMAGE"
 
           echo "Pulling latest application image..."
           docker compose pull app
@@ -259,9 +268,10 @@ jobs:
             exit 1
           fi
 
-          echo "Cleaning up stopped containers and old images..."
-          docker container prune -f
-          docker image prune -f
-          docker image prune -a --filter "until=96h" -f
+          # Other services share the server: a server-wide prune would delete their stopped containers, and then
+          # those containers' images. This removes only this site's unused images, by the label its builds set.
+          echo "Cleaning up this site's old images..."
+          docker image prune -f --filter "label=org.opencontainers.image.source=$IMAGE_SOURCE"
+          docker image prune -a -f --filter "until=96h" --filter "label=org.opencontainers.image.source=$IMAGE_SOURCE"
           EOF
           } | ssh -i ~/.ssh/id_ci -o StrictHostKeyChecking=yes -p "$VPS_SSH_PORT" "$VPS_USER@$VPS_HOST" "bash -se"
