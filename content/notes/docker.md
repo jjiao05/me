@@ -29,7 +29,7 @@ Dockerfile
 1. 根目录的 `Dockerfile` 从 `base` 打底，分出四段：`deps` 装依赖，`builder` 编译网站，`migrator` 用来更新数据库的表，`runner` 只留下跑网站要用的文件。
 2. 装依赖和编译用 Bun，因为快；跑网站的 `runner` 用 Node。Dockerfile 里的注释说，Bun 在线上老是崩溃，所以换成了 Node。
 3. 镜像不在我电脑上做：GitHub Actions 的 Deploy 流程做好两个镜像，网站一个、migrator 一个，推到 GitHub 的镜像仓库 ghcr.io，再登录服务器，让它拉下来跑。
-4. 服务器上有三个容器：数据库 Postgres 一直开着；migrator 每次部署跑一次，表更新完就删掉；网站只在 `127.0.0.1:3003` 上听，外面的人要经过反向代理才进得来。
+4. 服务器上有三个容器：数据库 Postgres 一直开着；migrator 每次部署跑一次，表更新完就删掉；网站只在 `127.0.0.1:3013` 上听，外面的人要经过 Cloudflare Tunnel 才进得来。
 
 ```dockerfile Dockerfile 里每一段的第一行
 FROM oven/bun:1.3-alpine AS base
