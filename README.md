@@ -16,6 +16,46 @@ Sign-up is off: accounts come from `bun run user:create`. Password reset emails 
 Working with AI agents: AGENTS.md (CLAUDE.md links to it) has the conventions, the worktree setup and how pull
 requests are made.
 
+## Notes
+
+Each note is a Markdown file in `content/notes/`, and its name is its address: `docker.md` is `/notes/docker`, so name
+it in lowercase letters, digits and dashes. The easiest start is a copy of `docker.md`. A new note is a new file in a
+pull request, online after the next deploy. Notes are in Chinese: the pages mark their text as Chinese, for fonts and
+screen readers. A note starts with a header between two `---` lines:
+
+```yaml
+---
+date: 2026-12-16
+topic: 部署
+title: 把网站装进 Docker
+short: Docker
+ask: 我的网站，是怎么变成镜像、在服务器上跑起来的？
+answer: 镜像是打包好的网站，容器是跑起来的镜像。
+usedToThink: Docker 就是虚拟机
+nextQuestion: 镜像为什么是一层一层叠起来的？
+---
+```
+
+- `date`: the day you studied it. It places the star, and numbers the notes in date order, so a note dated before
+  others renumbers the ones after it.
+- `topic`: a word or two, shown beside the date.
+- `title`, and `short` if the title is too long to name the star in the telescope (optional).
+- `ask`: what you set out to understand. `answer`: the answer in one sentence, which the summary shows.
+- `usedToThink`, what you thought before (shown struck through), and `nextQuestion`, what's still to learn (both
+  optional).
+
+A value with `: ` or ` #` in it goes in quotes. The rest of the file is the note, in Markdown with tables. A link to a
+page on this site leaves the language out, as in `[the Docker note](/notes/docker)`, and keeps the reader's. A fenced
+block draws as a figure, and the words after its language are its caption:
+
+- `console`, `shell` or `bash` with lines starting with `$ `: a terminal, where those lines are what was typed and the
+  rest what came back.
+- `flow`: boxes joined by arrows, one box a line; a line starting with `→` (or `->`) labels the arrow to the next box.
+- Any other language, such as `dockerfile` or `python`: code, with line numbers.
+
+A note that breaks these rules, such as a missing field or a date that doesn't exist, stops the Notes pages. Run
+`bun test` before opening the pull request: it reads every note, and names the file and what's wrong.
+
 ## Files to Customize
 
 ### Required

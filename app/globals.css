@@ -123,4 +123,8 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* The notes' pages are night: a bounce past either end of one shows night too, not the template's white. */
+  html:has([data-night]) {
+    background-color: #010409;
+  }
 }

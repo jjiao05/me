@@ -20,23 +20,26 @@ Chinese (next-intl), Postgres (Drizzle), shadcn/ui, and a Docker deploy to a VPS
 
 ```
 app/
-  [locale]/             pages, per locale: home, login, forgot-password, reset-password
+  [locale]/             pages, per locale: home, notes (the galaxy, and each note), login, forgot-password, …
   api/auth/[...all]/    better-auth's routes
   api/health/           the deploy's health check, with the commit it runs
   robots.ts, sitemap.ts
 components/
   ui/                   shadcn/ui primitives
-  *.tsx                 the app's own: aurora-window, auth-form, auth-gate, flash-toast, …
+  *.tsx                 the app's own: aurora-window, site-header, notes-sky (telescope and river), note-markdown,
+                        auth-form, …
+content/notes/          the notes, one Markdown file each: how to write one is in README.md
 lib/
   aurora-window/        the homepage's misted glass in WebGL: shader, scene, mist and water beads
+  notes/                reads content/notes (load), places notes in the galaxy (sky), formats dates and numbers
   auth.ts               better-auth: sign-up off, reset emails, admin plugin
   auth-server.ts        getServerSession() in server code
   authz.ts              requireUserId() and requireAdmin() for protected pages
   auth-email.ts         the reset email, in the visitor's language
   db.ts, db/schema.ts   Drizzle client and schema
   env.ts                validated environment
-  fonts.ts              the homepage's typefaces: Fraunces and Instrument Sans
-  i18n/                 routing (locales) and navigation (Link, redirect, getPathname, …)
+  fonts.ts              the site's typefaces: Fraunces, Instrument Sans and Noto Serif SC
+  i18n/                 routing (locales), navigation (Link, redirect, getPathname, …) and alternates for metadata
   safe-next-path.ts     keeps ?next= on this site
 messages/               en.json, zh.json
 drizzle/                SQL migrations
