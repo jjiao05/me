@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import type { Locale } from "next-intl";
 import { cache } from "react";
@@ -129,6 +129,8 @@ const readLanguage = async (locale: Locale) => {
     files = await readdir(dir);
   } catch (error) {
     if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      // A missing content/notes is a broken build, not a site without notes: stat throws, so the pages fail, not show none.
+      await stat(notesDir());
       return [];
     }
     throw error;
