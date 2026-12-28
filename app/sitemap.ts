@@ -13,7 +13,8 @@ function getLocalizedUrl(locale: string, path: string): string {
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const notes = await getNotes();
+  // Every note is in every language under one name, so one language's list gives every address.
+  const notes = await getNotes(routing.defaultLocale);
   const routes = ["", "/notes", ...notes.map((note) => `/notes/${note.slug}`)];
 
   return routing.locales.flatMap((locale) =>

@@ -32,7 +32,7 @@
     "eyepieceCorner": "望远镜里",
     "star": "{date}，第{n}次：{title}",
     "session": "第{n}次",
-    "ask": "这次想弄懂：<note>{ask}</note>",
+    "ask": "这次想弄懂：{ask}",
     "readMore": "展开阅读",
     "earlierNote": "早一次",
     "laterNote": "晚一次",

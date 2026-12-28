@@ -28,7 +28,7 @@ components/
   ui/                   shadcn/ui primitives
   *.tsx                 the app's own: aurora-window, site-header, notes-sky (telescope and river), note-markdown,
                         auth-form, …
-content/notes/          the notes, one Markdown file each: how to write one is in README.md
+content/notes/          the notes, each a Markdown file in en/ and in zh/: how to write one is in README.md
 lib/
   aurora-window/        the homepage's misted glass in WebGL: shader, scene, mist and water beads
   notes/                reads content/notes (load), places notes in the galaxy (sky), formats dates and numbers

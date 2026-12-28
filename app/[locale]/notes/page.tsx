@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { hasLocale } from "next-intl";
-import { getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 
 import { NotesSky } from "@/components/notes-sky";
 import { SiteHeader } from "@/components/site-header";
@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function NotesPage() {
   const t = await getTranslations("notes");
-  const notes = await getNotes();
+  const notes = await getNotes(await getLocale());
   const first = notes[0];
   const newest = notes.at(-1);
 

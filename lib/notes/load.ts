@@ -1,11 +1,15 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
+import type { Locale } from "next-intl";
 import { cache } from "react";
 import { isNode, parseDocument, visit } from "yaml";
 
-// One Markdown file a note, named for its address: content/notes/<slug>.md is /notes/<slug>. They're read at request
-// time, which the build doesn't trace, so the Dockerfile copies the folder into the image. Found on each read rather
-// than once, so the test can point it at a folder of its own.
+import { routing } from "@/lib/i18n/routing";
+
+// A note is a Markdown file in each language, named for its address: content/notes/en/<slug>.md is /notes/<slug>, and
+// content/notes/zh/<slug>.md is /zh/notes/<slug>. They're read at request time, which the build doesn't trace, so the
+// Dockerfile copies the folder into the image. Found on each read rather than once, so the test can point it at a
+// folder of its own.
 const notesDir = () =>
   path.join(/* turbopackIgnore: true */ process.cwd(), "content", "notes");
 
@@ -81,8 +85,12 @@ const readHeader = (where: string, yaml: string): Header => {
   return fields as Header;
 };
 
-const readNote = (file: string, text: string): Omit<Note, "n"> => {
-  const where = `content/notes/${file}`;
+const readNote = (
+  locale: Locale,
+  file: string,
+  text: string
+): Omit<Note, "n"> => {
+  const where = `content/notes/${locale}/${file}`;
   const slug = file.slice(0, -".md".length);
   if (!SLUG.test(slug)) {
     throw new Error(
@@ -113,21 +121,76 @@ const readNote = (file: string, text: string): Omit<Note, "n"> => {
   };
 };
 
-// Every note, oldest first, numbered in that order. Cached for the request: a page and its metadata both read them.
-export const getNotes = cache(async (): Promise<Note[]> => {
-  const dir = notesDir();
-  const files = (await readdir(dir)).filter((file) => file.endsWith(".md"));
-  const notes = await Promise.all(
-    files.map(async (file) =>
-      readNote(file, await readFile(path.join(dir, file), "utf8"))
+// A language with no notes yet has no folder: git keeps no empty ones.
+const readLanguage = async (locale: Locale) => {
+  const dir = path.join(notesDir(), locale);
+  let files: string[];
+  try {
+    files = await readdir(dir);
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "ENOENT") {
+      return [];
+    }
+    throw error;
+  }
+  return Promise.all(
+    files
+      .filter((file) => file.endsWith(".md"))
+      .map(async (file) =>
+        readNote(locale, file, await readFile(path.join(dir, file), "utf8"))
+      )
+  );
+};
+
+// Every language's notes, oldest first, numbered in that order. Each note is in every language on one date, so a
+// session has the same number and address in each. Cached for the request: a page and its metadata both read them.
+const readAll = cache(async (): Promise<Map<Locale, Note[]>> => {
+  const languages = await Promise.all(
+    routing.locales.map(
+      async (locale) => [locale, await readLanguage(locale)] as const
     )
   );
-  return notes
-    .sort((a, b) => order(a.date, b.date) || order(a.slug, b.slug))
-    .map((note, i) => ({ ...note, n: i + 1 }));
+  // Each note's date, and the file that first gave it.
+  const dates = new Map<string, { date: string; where: string }>();
+  for (const [locale, notes] of languages) {
+    for (const { slug, date } of notes) {
+      const where = `content/notes/${locale}/${slug}.md`;
+      const first = dates.get(slug);
+      if (!first) {
+        dates.set(slug, { date, where });
+      } else if (first.date !== date) {
+        throw new Error(
+          `${where}: "date" is ${date}, but ${first.where} says ${first.date}: a note has one date in every language`
+        );
+      }
+    }
+  }
+  for (const [locale, notes] of languages) {
+    const slugs = new Set(notes.map((note) => note.slug));
+    const lacking = [...dates.keys()].find((slug) => !slugs.has(slug));
+    if (lacking) {
+      throw new Error(
+        `content/notes/${locale}/${lacking}.md is missing: write every note in each language (${routing.locales.join(", ")}), under the same name`
+      );
+    }
+  }
+  return new Map(
+    languages.map(([locale, notes]) => [
+      locale,
+      notes
+        .sort((a, b) => order(a.date, b.date) || order(a.slug, b.slug))
+        .map((note, i) => ({ ...note, n: i + 1 })),
+    ])
+  );
 });
+
+export const getNotes = async (locale: Locale): Promise<Note[]> =>
+  (await readAll()).get(locale) ?? [];
 
 // The note whose file the slug names. It comes from the address, so it's looked up among the notes read, never joined
 // into a path: no address can reach a file outside the folder.
-export const getNote = async (slug: string): Promise<Note | undefined> =>
-  (await getNotes()).find((note) => note.slug === slug);
+export const getNote = async (
+  locale: Locale,
+  slug: string
+): Promise<Note | undefined> =>
+  (await getNotes(locale)).find((note) => note.slug === slug);
