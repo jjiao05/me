@@ -9,7 +9,7 @@ type Props = {
   className?: string;
 };
 
-// 展开阅读: from a note's summary to its page.
+// 阅读全文: from a note's summary to its page.
 export function NoteReadLink({ slug, className }: Props) {
   const t = useTranslations("notes");
   return (

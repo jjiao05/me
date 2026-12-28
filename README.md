@@ -41,12 +41,14 @@ nextQuestion: 镜像为什么是一层一层叠起来的？
 - `date`: the day you studied it. It places the star, and numbers the notes in date order, so a note dated before
   others renumbers the ones after it.
 - `topic`: a word or two, shown beside the date.
-- `title`, and `short` if the title is too long to name the star in the telescope (optional).
+- `title`, and `short` if the title is too long to name the star in the telescope (optional). Keep `short` to a word
+  or two, in English too: the names of stars close together can overlap.
 - `ask`: what you set out to understand. `answer`: the answer in one sentence, which the summary shows.
 - `usedToThink`, what you thought before (shown struck through), and `nextQuestion`, what's still to learn (both
   optional).
 
-The English file has the same header, in English, with the same `date`.
+The English file has the same header, in English, with the same `date`. Write both in plain words, short sentences
+and everyday words, so the note is easy to read in either language.
 
 A value with `: ` or ` #` in it goes in quotes. The rest of the file is the note, in Markdown with tables. A link to a
 page on this site leaves the language out, as in `[the partners note](/notes/globaldsim-partners)`, and keeps the
