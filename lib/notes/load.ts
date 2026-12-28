@@ -3,7 +3,7 @@ import path from "node:path";
 import { cache } from "react";
 import { isNode, parseDocument, visit } from "yaml";
 
-// One Markdown file a note, named for its address: content/notes/docker.md is /notes/docker. They're read at request
+// One Markdown file a note, named for its address: content/notes/<slug>.md is /notes/<slug>. They're read at request
 // time, which the build doesn't trace, so the Dockerfile copies the folder into the image. Found on each read rather
 // than once, so the test can point it at a folder of its own.
 const notesDir = () =>

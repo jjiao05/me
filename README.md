@@ -18,10 +18,10 @@ requests are made.
 
 ## Notes
 
-Each note is a Markdown file in `content/notes/`, and its name is its address: `docker.md` is `/notes/docker`, so name
-it in lowercase letters, digits and dashes. The easiest start is a copy of `docker.md`. A new note is a new file in a
-pull request, online after the next deploy. Notes are in Chinese: the pages mark their text as Chinese, for fonts and
-screen readers. A note starts with a header between two `---` lines:
+Each note is a Markdown file in `content/notes/`, and its name is its address: `globaldsim-partners.md` is
+`/notes/globaldsim-partners`, so name it in lowercase letters, digits and dashes. The easiest start is a copy of an
+existing note. A new note is a new file in a pull request, online after the next deploy. Notes are in Chinese: the
+pages mark their text as Chinese, for fonts and screen readers. A note starts with a header between two `---` lines:
 
 ```yaml
 ---
@@ -45,8 +45,8 @@ nextQuestion: 镜像为什么是一层一层叠起来的？
   optional).
 
 A value with `: ` or ` #` in it goes in quotes. The rest of the file is the note, in Markdown with tables. A link to a
-page on this site leaves the language out, as in `[the Docker note](/notes/docker)`, and keeps the reader's. A fenced
-block draws as a figure, and the words after its language are its caption:
+page on this site leaves the language out, as in `[the partners note](/notes/globaldsim-partners)`, and keeps the
+reader's. A fenced block draws as a figure, and the words after its language are its caption:
 
 - `console`, `shell` or `bash` with lines starting with `$ `: a terminal, where those lines are what was typed and the
   rest what came back.

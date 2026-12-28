@@ -89,7 +89,8 @@ export function NotesTelescope({
               className="absolute rounded-full bg-[#E4FFFA]"
               key={note.slug}
               style={{
-                left: percent(days[i], galaxy.length),
+                // A note in the galaxy's first days would sit on the strip's edge, where overflow-hidden cuts its dot.
+                left: `max(8px, ${percent(days[i], galaxy.length)})`,
                 top: 50 + (note.n % 2 ? -7 : 7),
                 width: size,
                 height: size,
