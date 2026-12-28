@@ -3,12 +3,15 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
+import { routing } from "@/lib/i18n/routing";
 import { getNote, getNotes } from "@/lib/notes/load";
 
-// A note with a mistake in it takes /notes, every note's page and the sitemap down with it: this names the file and
-// the mistake before a deploy does.
-test("every note in content/notes reads", async () => {
-  expect(await getNotes()).toBeArray();
+// A note with a mistake in it, or missing from a language, takes /notes, every note's page and the sitemap down with
+// it: this names the file and the mistake before a deploy does.
+test("every note in content/notes reads, in every language", async () => {
+  for (const locale of routing.locales) {
+    expect(await getNotes(locale)).toBeArray();
+  }
 });
 
 // /notes/<slug> hands the address's slug to getNote, so only a note's own file name may answer it. The decoys beside
@@ -21,11 +24,15 @@ describe("getNote", () => {
 
   beforeAll(async () => {
     root = await mkdtemp(path.join(tmpdir(), "notes-"));
-    await mkdir(path.join(root, "content", "notes"), { recursive: true });
-    await writeFile(
-      path.join(root, "content", "notes", "kept.md"),
-      note("kept")
-    );
+    const notes = path.join(root, "content", "notes");
+    for (const locale of routing.locales) {
+      await mkdir(path.join(notes, locale), { recursive: true });
+      await writeFile(
+        path.join(notes, locale, "kept.md"),
+        note(`kept in ${locale}`)
+      );
+    }
+    await writeFile(path.join(notes, "decoy.md"), note("decoy"));
     await writeFile(path.join(root, "content", "decoy.md"), note("decoy"));
     await writeFile(path.join(root, "decoy.md"), note("decoy"));
     process.chdir(root);
@@ -36,24 +43,26 @@ describe("getNote", () => {
     await rm(root, { recursive: true });
   });
 
-  test("finds a note by its file name", async () => {
-    expect((await getNote("kept"))?.title).toBe("kept");
+  test("finds a note by its file name, in the language asked for", async () => {
+    expect((await getNote("zh", "kept"))?.title).toBe("kept in zh");
   });
 
   // KEPT would open kept.md on a disk that ignores case, as a Mac's does.
   test.each([
     "../decoy",
     "../../decoy",
+    "../../../decoy",
+    "../zh/kept",
     "%2e%2e%2fdecoy",
     "..",
     "",
     "kept.md",
     "KEPT",
   ])("finds nothing for %p", async (slug) => {
-    expect(await getNote(slug)).toBeUndefined();
+    expect(await getNote("en", slug)).toBeUndefined();
   });
 
   test("finds nothing for an absolute path", async () => {
-    expect(await getNote(path.join(root, "decoy"))).toBeUndefined();
+    expect(await getNote("en", path.join(root, "decoy"))).toBeUndefined();
   });
 });

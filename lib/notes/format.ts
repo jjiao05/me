@@ -1,6 +1,3 @@
-// Notes are written in Chinese, whichever language the page around them is in.
-export const NOTE_LANG = "zh-CN";
-
 const DIGITS = "零一二三四五六七八九";
 const PLACES = ["", "十", "百", "千"];
 

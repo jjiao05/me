@@ -5,7 +5,7 @@ import { Fragment, useEffect } from "react";
 
 import { NoteReadLink } from "@/components/note-read-link";
 import { NoteStar } from "@/components/note-star";
-import { dotted, NOTE_LANG, sessionNumber } from "@/lib/notes/format";
+import { dotted, sessionNumber } from "@/lib/notes/format";
 import type { NoteSummary } from "@/lib/notes/load";
 import { dateOfNote, dayOf, type Galaxy } from "@/lib/notes/sky";
 import { cn } from "@/lib/utils";
@@ -128,7 +128,6 @@ export function NotesRiver({ notes, galaxy, open, onToggle }: Props) {
                           ? "font-bold text-white"
                           : "font-medium text-[#E4FFFA]"
                       )}
-                      lang={NOTE_LANG}
                     >
                       {note.title}
                     </span>
@@ -138,17 +137,12 @@ export function NotesRiver({ notes, galaxy, open, onToggle }: Props) {
               {isOpen && (
                 <div className="relative mt-1.5 mb-3.5 flex flex-col gap-3 rounded-[20px] border border-[rgba(178,249,235,.24)] bg-[#061521] p-5">
                   <p className="text-[13px] text-[#9CC9C2]">
-                    <span lang={NOTE_LANG}>{note.topic}</span> ·{" "}
+                    {note.topic} ·{" "}
                     {t("session", { n: sessionNumber(note.n, locale) })}
                   </p>
-                  <p className="text-[17px] leading-[1.6]" lang={NOTE_LANG}>
-                    {note.answer}
-                  </p>
+                  <p className="text-[17px] leading-[1.6]">{note.answer}</p>
                   <p className="text-[15px] leading-[1.6] text-[#9CC9C2]">
-                    {t.rich("ask", {
-                      ask: note.ask,
-                      note: (chunks) => <span lang={NOTE_LANG}>{chunks}</span>,
-                    })}
+                    {t("ask", { ask: note.ask })}
                   </p>
                   <NoteReadLink className="mt-1" slug={note.slug} />
                 </div>

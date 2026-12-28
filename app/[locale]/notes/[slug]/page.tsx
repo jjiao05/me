@@ -6,11 +6,11 @@ import { getLocale, getTranslations } from "next-intl/server";
 
 import { NoteMarkdown } from "@/components/note-markdown";
 import { SiteHeader } from "@/components/site-header";
-import { fraunces, instrumentSans, notoSerifSC } from "@/lib/fonts";
+import { fraunces, instrumentSans, noteSerif } from "@/lib/fonts";
 import { alternates } from "@/lib/i18n/alternates";
 import { Link } from "@/lib/i18n/navigation";
 import { routing } from "@/lib/i18n/routing";
-import { dotted, NOTE_LANG, sessionNumber } from "@/lib/notes/format";
+import { dotted, sessionNumber } from "@/lib/notes/format";
 import { getNote, getNotes } from "@/lib/notes/load";
 import { cn } from "@/lib/utils";
 
@@ -26,8 +26,11 @@ const NEIGHBOUR =
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
-  const note = await getNote(slug);
-  if (!(note && hasLocale(routing.locales, locale))) {
+  if (!hasLocale(routing.locales, locale)) {
+    return {};
+  }
+  const note = await getNote(locale, slug);
+  if (!note) {
     return {};
   }
   return {
@@ -39,13 +42,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function NotePage({ params }: Props) {
   const { slug } = await params;
-  const note = await getNote(slug);
+  const locale = await getLocale();
+  const note = await getNote(locale, slug);
   if (!note) {
     notFound();
   }
   const t = await getTranslations("notes");
-  const locale = await getLocale();
-  const notes = await getNotes();
+  const notes = await getNotes(locale);
+  const serif = noteSerif(locale);
   const earlier = notes[note.n - 2];
   const later = notes[note.n];
 
@@ -77,22 +81,18 @@ export default async function NotePage({ params }: Props) {
         <header className="flex flex-col gap-4">
           <p className="font-mono text-sm text-[#8DEEE9]">
             {t("session", { n: sessionNumber(note.n, locale) })} ·{" "}
-            {dotted(note.date)} · <span lang={NOTE_LANG}>{note.topic}</span>
+            {dotted(note.date)} · {note.topic}
           </p>
           <h1
             className={cn(
-              notoSerifSC.className,
+              serif.className,
               "text-[clamp(40px,7vw,80px)] leading-[1.15] font-bold"
             )}
-            lang={NOTE_LANG}
           >
             {note.title}
           </h1>
           <p className="text-lg leading-[1.6] text-[#B2F9EB] sm:text-[22px]">
-            {t.rich("ask", {
-              ask: note.ask,
-              note: (chunks) => <span lang={NOTE_LANG}>{chunks}</span>,
-            })}
+            {t("ask", { ask: note.ask })}
           </p>
         </header>
 
@@ -100,19 +100,15 @@ export default async function NotePage({ params }: Props) {
           <h2 className={cn(LABEL, "text-[#8DEEE9]")}>{t("answer")}</h2>
           <p
             className={cn(
-              notoSerifSC.className,
+              serif.className,
               "text-[clamp(24px,3.4vw,38px)] leading-[1.45] font-semibold"
             )}
-            lang={NOTE_LANG}
           >
             {note.answer}
           </p>
         </section>
 
-        <div
-          className="flex max-w-[840px] flex-col gap-5 text-lg leading-[1.75]"
-          lang={NOTE_LANG}
-        >
+        <div className="flex max-w-[840px] flex-col gap-5 text-lg leading-[1.75]">
           <NoteMarkdown source={note.body} />
         </div>
 
@@ -123,10 +119,7 @@ export default async function NotePage({ params }: Props) {
                 <h2 className={cn(LABEL, "text-[#FFB4AC]")}>
                   {t("usedToThink")}
                 </h2>
-                <p
-                  className="text-xl leading-[1.6] text-[#C9DEDA] line-through decoration-[#FF8A80] decoration-2 sm:text-[22px]"
-                  lang={NOTE_LANG}
-                >
+                <p className="text-xl leading-[1.6] text-[#C9DEDA] line-through decoration-[#FF8A80] decoration-2 sm:text-[22px]">
                   {note.usedToThink}
                 </p>
               </section>
@@ -136,10 +129,7 @@ export default async function NotePage({ params }: Props) {
                 <h2 className={cn(LABEL, "text-[#8DEEE9]")}>
                   {t("nextQuestion")}
                 </h2>
-                <p
-                  className="text-xl leading-[1.6] sm:text-[22px]"
-                  lang={NOTE_LANG}
-                >
+                <p className="text-xl leading-[1.6] sm:text-[22px]">
                   {note.nextQuestion}
                 </p>
               </section>
@@ -162,11 +152,7 @@ export default async function NotePage({ params }: Props) {
                   {t("previous", { n: sessionNumber(earlier.n, locale) })}
                 </span>
                 <span
-                  className={cn(
-                    notoSerifSC.className,
-                    "text-[22px] font-semibold"
-                  )}
-                  lang={NOTE_LANG}
+                  className={cn(serif.className, "text-[22px] font-semibold")}
                 >
                   {earlier.title}
                 </span>
@@ -182,11 +168,7 @@ export default async function NotePage({ params }: Props) {
                   {t("next", { n: sessionNumber(later.n, locale) })}
                 </span>
                 <span
-                  className={cn(
-                    notoSerifSC.className,
-                    "text-[22px] font-semibold"
-                  )}
-                  lang={NOTE_LANG}
+                  className={cn(serif.className, "text-[22px] font-semibold")}
                 >
                   {later.title}
                 </span>

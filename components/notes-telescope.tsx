@@ -6,8 +6,8 @@ import { Fragment } from "react";
 
 import { NoteReadLink } from "@/components/note-read-link";
 import { NoteStar } from "@/components/note-star";
-import { frauncesUpright, notoSerifSC } from "@/lib/fonts";
-import { dotted, NOTE_LANG, sessionNumber } from "@/lib/notes/format";
+import { frauncesUpright, noteSerif } from "@/lib/fonts";
+import { dotted, sessionNumber } from "@/lib/notes/format";
 import type { NoteSummary } from "@/lib/notes/load";
 import {
   dateOfDay,
@@ -276,7 +276,6 @@ export function NotesTelescope({
                         "text-[15px] font-medium",
                         on ? "text-[#E4FFFA]" : "text-[#B2F9EB]"
                       )}
-                      lang={NOTE_LANG}
                     >
                       {note.short}
                     </span>
@@ -320,27 +319,21 @@ export function NotesTelescope({
             </p>
             <p className="text-[15px] text-[#9CC9C2]">
               {t("session", { n: sessionNumber(shown.n, locale) })} ·{" "}
-              <span lang={NOTE_LANG}>{shown.topic}</span>
+              {shown.topic}
             </p>
           </div>
           <div className="flex flex-col gap-3.5">
             <h2
               className={cn(
-                notoSerifSC.className,
+                noteSerif(locale).className,
                 "text-[34px] leading-[1.3] font-bold"
               )}
-              lang={NOTE_LANG}
             >
               {shown.title}
             </h2>
-            <p className="text-[19px] leading-[1.7]" lang={NOTE_LANG}>
-              {shown.answer}
-            </p>
+            <p className="text-[19px] leading-[1.7]">{shown.answer}</p>
             <p className="text-base leading-[1.7] text-[#9CC9C2]">
-              {t.rich("ask", {
-                ask: shown.ask,
-                note: (chunks) => <span lang={NOTE_LANG}>{chunks}</span>,
-              })}
+              {t("ask", { ask: shown.ask })}
             </p>
           </div>
           <div className="mt-auto flex flex-wrap items-center justify-between gap-3">
