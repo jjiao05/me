@@ -22,8 +22,9 @@ Each note is written in both of the site's languages, as two Markdown files unde
 `content/notes/zh/globaldsim-partners.md` is `/zh/notes/globaldsim-partners`, and in English,
 `content/notes/en/globaldsim-partners.md` is `/notes/globaldsim-partners`. Name them in lowercase letters, digits and
 dashes. Each language's pages show the note in that language, so the two files say the same thing, on the same date.
-The easiest start is a copy of an existing note. A new note is a new pair of files in a pull request, online after the
-next deploy. A note starts with a header between two `---` lines:
+The easiest start is a copy of an existing note. A new note is a new pair of files in a pull request, online a few
+minutes after it's merged: each push to main is deployed once it passes Check. A note starts with a header between two
+`---` lines:
 
 ```yaml
 ---
@@ -87,7 +88,7 @@ what's wrong.
 
 | File | What to change |
 |------|----------------|
-| `.github/workflows/deploy.yml` | Uncomment the `push` trigger when ready; `APP_PORT` if 3013 is taken on the server |
+| `.github/workflows/deploy.yml` | The `push` trigger deploys each push to main: comment it out to deploy only by hand; `APP_PORT` if 3013 is taken on the server |
 | `docker-compose.yml` | `image` (`ghcr.io/<owner>/<repo>`, lowercase); container names and the network name, unique on the server (the network is also in `deploy.yml`'s migration step) |
 | `Dockerfile` | Custom build steps if needed |
 
@@ -109,7 +110,9 @@ what's wrong.
 
 ## Deployment
 
-The Deploy workflow builds the app image and the migrator image (rebuilt only when its inputs change), then over SSH
+The Deploy workflow runs for each push to main, and when started by hand (Actions → Deploy → Run workflow). It runs
+Check first (lint, types and tests) and goes no further if Check fails, so the site stays as it was. Then it builds the
+app image and the migrator image (rebuilt only when its inputs change), then over SSH
 writes the server's `.env`, starts Postgres, runs the migrations, starts the app on `127.0.0.1:APP_PORT` and waits for
 `/api/health`. Every deploy runs the migrations: drizzle-kit applies only those the database hasn't had. Then it
 removes this site's unused images, and no other's: the server runs other services too.
