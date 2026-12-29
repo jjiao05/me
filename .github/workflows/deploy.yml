@@ -1,8 +1,8 @@
 name: Deploy
 
 on:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 # One run at a time: the deploy pulls the app as :latest, and a second run's
