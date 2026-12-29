@@ -20,7 +20,15 @@ env:
   APP_PORT: 3013
 
 jobs:
+  # Deploy only what passes Check. Run side by side, a push to main went live while Check failed on it (1d101ed): the
+  # notes pages broke.
+  check:
+    uses: ./.github/workflows/check.yml
+    permissions:
+      contents: read
+
   migrator-image:
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -91,6 +99,7 @@ jobs:
             "$CACHE_IMAGE"
 
   build-and-push:
+    needs: check
     runs-on: ubuntu-latest
     permissions:
       contents: read

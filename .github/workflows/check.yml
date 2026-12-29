@@ -1,11 +1,12 @@
-# Lint, types and tests, on every pull request and on main after a merge. The Deploy runs none of them, so this is
-# where a mistake shows: a note with a mistake in its header fails `bun test`, which names the file.
+# Lint, types and tests, on every pull request and as the first job of each deploy (deploy.yml), which builds nothing
+# unless they pass: a note with a mistake in its header fails `bun test`, which names the file.
 name: Check
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # deploy.yml runs it for each push to main. Without its push trigger, add `push: branches: [main]` back here, or a
+  # push to main goes unchecked.
+  workflow_call:
 
 # A new push to a pull request cancels the run still going on the old one.
 concurrency:
