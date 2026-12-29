@@ -1,27 +1,27 @@
 ---
 date: 2026-12-08
-topic: 内容学习
-title: 学习Docker方面内容
+topic: Learning
+title: Learning about Docker
 short: Docker
+ask: What is Docker, and why use it?
+answer: Docker is a "packing box". It packs a program together with everything it needs to run, so the program runs the same on any server.
 ---
 
-## 我的理解
+## My understanding
 
-1. Docker是一个“打包盒”，可以把本地的程序和环境一起打包，这样在任何服务器里打开这个“打包盒”，都能跑出一样的结果，不会出现换服务器就打不开的情况。
-2. Dockerfile是说明如何将程序和环境打包起来的文件。
-3. Docker-compose: 如何将所有Dockerfile串联起来并一起打开，管理Docker之间的通信。
-4. Dockerignore里面的代码不用打包到“打包盒”里。
-5. Docker Image: 打包好的模板，不会自己跑起来。
+1. Docker is a "packing box". It packs a program on my computer together with everything it needs to run. Open the box on any server and you get the same result, so the program never fails to start just because it moved to another server.
+2. A Dockerfile is the file that says how to pack the program and everything it needs.
+3. Docker Compose links all the Dockerfiles together, opens them all at once, and manages how the boxes talk to each other.
+4. The code listed in .dockerignore doesn't get packed into the box.
+5. A Docker Image is a ready-packed template. It doesn't run on its own.
 
 
-```flow Docker家族如何运作
+```flow How the Docker family works
 .dockerignore
-→ 筛选掉不被阅读的代码
+→ filters out code to skip
 Dockerfile
-→ 编写打包步骤
-Dockerimage
-← 管理镜像
-Docker-compose
+→ writes the packing steps
+Docker Image
+→ managed by
+Docker Compose
 ```
-
-hi

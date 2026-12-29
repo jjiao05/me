@@ -3,6 +3,8 @@ date: 2026-12-08
 topic: 内容学习
 title: 学习Docker方面内容
 short: Docker
+ask: Docker是什么？为什么要用它？
+answer: Docker是一个“打包盒”，把程序和它需要的环境一起打包，换到哪台服务器打开，都能跑出一样的结果。
 ---
 
 ## 我的理解
@@ -19,7 +21,7 @@ short: Docker
 → 筛选掉不被阅读的代码
 Dockerfile
 → 编写打包步骤
-Dockerimage
-← 管理镜像
+Docker Image
+→ 由它管理
 Docker-compose
 ```
